@@ -1,0 +1,234 @@
+import os, zipfile
+
+F = {}
+def put(path, content):
+    if isinstance(content, bytes):
+        F[path] = content
+    else:
+        F[path] = content.encode("utf-8")
+
+# ---- gradle / wrapper ----
+put("poison-dodge-mod/gradle.properties",
+    "minecraft_version=1.21.11\nyarn_mappings=1.21.11+build.1\nloader_version=0.16.14\n"
+    "fabric_version=0.110.0+1.21.11\nmod_version=1.0.0\nmaven_group=com.example\narchives_base_name=poisondodge\n")
+put("poison-dodge-mod/build.gradle",
+    "plugins { id 'fabric-loom' version '1.11-SNAPSHOT' id 'maven-publish' }\n"
+    "version = project.mod_version\ngroup = project.maven_group\nbase { archivesName = project.archives_base_name }\n"
+    "repositories { mavenCentral() }\ndependencies {\n"
+    "  minecraft 'com.mojang:minecraft:${minecraft_version}'\n"
+    "  mappings 'net.fabricmc:yarn:${yarn_mappings}:v2'\n"
+    "  modImplementation 'net.fabricmc:fabric-loader:${loader_version}'\n"
+    "  modImplementation 'net.fabricmc.fabric-api:fabric-api:${fabric_version}'\n}\n"
+    "processResources { inputs.property 'version', project.version\n"
+    "  filesMatching('fabric.mod.json'){ expand 'version': project.version } }\n"
+    "tasks.withType(JavaCompile).configureEach { options.release = 21 }\n"
+    "java { withSourcesJar(); sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }\n")
+put("poison-dodge-mod/settings.gradle",
+    "pluginManagement { repositories { maven { url = 'https://maven.fabricmc.net/' } mavenCentral() gradlePluginPortal() } }")
+put("poison-dodge-mod/src/main/resources/fabric.mod.json",
+    "{\n  \"schemaVersion\": 1,\n  \"id\": \"poisondodge\",\n  \"version\": \"${version}\",\n  \"name\": \"Poison & Dodge\",\n"
+    "  \"entrypoints\": { \"main\": [\"com.example.poisondodge.PoisonDodgeMod\"], \"client\": [\"com.example.poisondodge.client.PoisonDodgeModClient\"] },\n"
+    "  \"depends\": { \"fabricloader\": \">=0.16.0\", \"minecraft\": \"~1.21.11\", \"java\": \">=21\", \"fabric-api\": \"*\" }\n}\n")
+
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/PoisonDodgeMod.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.api.ModInitializer;\nimport org.slf4j.Logger;import org.slf4j.LoggerFactory;\n"
+    "public class PoisonDodgeMod implements ModInitializer {\n  public static final String MOD_ID = \"poisondodge\";\n"
+    "  public static final Logger LOGGER = LoggerFactory.getLogger(\"poisondodge\");\n"
+    "  @Override public void onInitialize() {\n    ModEnchantments.register();\n    DodgeAbility.registerKeybind(); DodgeAbility.registerServer();\n"
+    "    PoisonOnHitCallback.register(); OxidationOnHitCallback.register(); BleedOnHitCallback.register();\n"
+    "    VampireOnHitCallback.register();\n    ArrowSpeedCallback.register(); FastBowCallback.register();\n"
+    "    TrialChestLoot.register(); LibrarianBowTrades.register(); OminousVaultLoot.register();\n"
+    "    ModBlocks.register(); ModChestBlockEntity.register(); ModScreenHandlers.register();\n"
+    "    ModItems.register();\n"
+    "    LOGGER.info(\"PoisonDodgeMod loaded\");\n  }\n}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/client/PoisonDodgeModClient.java",
+    "package com.example.poisondodge.client;\nimport net.fabricmc.api.ClientModInitializer;\n"
+    "public class PoisonDodgeModClient implements ClientModInitializer {\n"
+    "  @Override public void onInitializeClient() { DodgeHud.register(); }\n}\n")
+
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/ModEnchantments.java",
+    "package com.example.poisondodge;\nimport net.minecraft.enchantment.*;import net.minecraft.entity.EquipmentSlot;\n"
+    "import net.minecraft.registry.*;import net.minecraft.util.Identifier;\n"
+    "public class ModEnchantments {\n  static Enchantment register(String id,Enchantment e){return Registry.register(Registries.ENCHANTMENT,new Identifier(PoisonDodgeMod.MOD_ID,id),e);}\n"
+    "  public static final Enchantment POISON_I=register(\"poison_i\",new Enchantment(Enchantment.Rarity.RARE,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment POISON_II=register(\"poison_ii\",new Enchantment(Enchantment.Rarity.RARE,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment POISON_III=register(\"poison_iii\",new Enchantment(Enchantment.Rarity.RARE,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment OXIDATION_I=register(\"oxidation_i\",new Enchantment(Enchantment.Rarity.UNCOMMON,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment OXIDATION_II=register(\"oxidation_ii\",new Enchantment(Enchantment.Rarity.UNCOMMON,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment OXIDATION_III=register(\"oxidation_iii\",new Enchantment(Enchantment.Rarity.UNCOMMON,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment BLEEDING_I=register(\"bleeding_i\",new Enchantment(Enchantment.Rarity.RARE,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment BLEEDING_II=register(\"bleeding_ii\",new Enchantment(Enchantment.Rarity.RARE,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment BLEEDING_III=register(\"bleeding_iii\",new Enchantment(Enchantment.Rarity.RARE,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment VAMPIRE=register(\"vampire\",new Enchantment(Enchantment.Rarity.VERY_RARE,EnchantmentTarget.WEAPON,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment ARROW_SPEED_I=register(\"arrow_speed_i\",new Enchantment(Enchantment.Rarity.COMMON,EnchantmentTarget.BOW,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment ARROW_SPEED_II=register(\"arrow_speed_ii\",new Enchantment(Enchantment.Rarity.COMMON,EnchantmentTarget.BOW,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment ARROW_SPEED_III=register(\"arrow_speed_iii\",new Enchantment(Enchantment.Rarity.UNCOMMON,EnchantmentTarget.BOW,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment FAST_BOW_I=register(\"fast_bow_i\",new Enchantment(Enchantment.Rarity.COMMON,EnchantmentTarget.BOW,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment FAST_BOW_II=register(\"fast_bow_ii\",new Enchantment(Enchantment.Rarity.COMMON,EnchantmentTarget.BOW,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static final Enchantment FAST_BOW_III=register(\"fast_bow_iii\",new Enchantment(Enchantment.Rarity.UNCOMMON,EnchantmentTarget.BOW,new EquipmentSlot[]{EquipmentSlot.MAINHAND}));\n"
+    "  public static void register(){}\n"
+    "  public static double getOxidationPercent(net.minecraft.item.ItemStack s){double p=0;for(var e:s.getEnchantments()){if(e.getKey().equals(OXIDATION_I))p+=0.10;if(e.getKey().equals(OXIDATION_II))p+=0.15;if(e.getKey().equals(OXIDATION_III))p+=0.25;}return p;}\n"
+    "  public static double getBleedChance(net.minecraft.item.ItemStack s){double c=0;for(var e:s.getEnchantments()){if(e.getKey().equals(BLEEDING_I))c+=0.15;if(e.getKey().equals(BLEEDING_II))c+=0.25;if(e.getKey().equals(BLEEDING_III))c+=0.40;}return c;}\n"
+    "  public static double getBowSpeedPercent(net.minecraft.item.ItemStack s){double p=0;for(var e:s.getEnchantments()){if(e.getKey().equals(ARROW_SPEED_I))p+=0.10;if(e.getKey().equals(ARROW_SPEED_II))p+=0.20;if(e.getKey().equals(ARROW_SPEED_III))p+=0.30;}return p;}\n"
+    "  public static double getFastBowPercent(net.minecraft.item.ItemStack s){double p=0;for(var e:s.getEnchantments()){if(e.getKey().equals(FAST_BOW_I))p+=0.15;if(e.getKey().equals(FAST_BOW_II))p+=0.30;if(e.getKey().equals(FAST_BOW_III))p+=0.45;}return p;}\n}\n")
+
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/DodgeAbility.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;\n"
+    "import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;\n"
+    "import net.fabricmc.fabric.api.event.player.LivingDamageCallback;import net.minecraft.client.option.KeyBinding;import net.minecraft.client.util.InputUtil;\n"
+    "import net.minecraft.entity.player.*;\nimport net.minecraft.server.network.ServerPlayerEntity;import net.minecraft.util.math.Vec3d;\n"
+    "import java.util.*;import org.lwjgl.glfw.GLFW;\n"
+    "public class DodgeAbility {\n  private static KeyBinding key;static final Set<UUID> dodging=new HashSet<>();\n"
+    "  public static void registerKeybind(){key=KeyBindingHelper.registerKeyBinding(new KeyBinding(\"key.poisondodge.dodge\",InputUtil.Type.KEYSYM,GLFW.GLFW_KEY_R,\"category.poisondodge\"));\n"
+    "    ClientTickEvents.END_CLIENT_TICK.register(c->{while(key.wasPressed()){var p=c.player;if(p!=null){p.setVelocity(p.getRotationVector().normalize().multiply(1.5));p.velocityModified=true;dodging.add(p.getUuid());}}});}\n"
+    "  public static void registerServer(){ServerTickEvents.END_SERVER_TICK.register(s->{for(var p:s.getPlayerManager().getPlayerList())dodging.remove(p.getUuid());});\n"
+    "    LivingDamageCallback.EVENT.register((e,src,amt)->{if(!(e instanceof ServerPlayerEntity p))return amt;if(!dodging.contains(p.getUuid()))return amt;return Math.random()<0.40?0.0f:amt;});}\n"
+    "  public static int getCooldownTicks(net.minecraft.entity.player.PlayerEntity p){return 0;}\n}\n")
+
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/PoisonOnHitCallback.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.event.player.AttackEntityCallback;import net.minecraft.entity.*;import net.minecraft.entity.effect.*;import net.minecraft.server.network.*;import net.minecraft.util.ActionResult;import java.util.Random;\n"
+    "public class PoisonOnHitCallback {static final Random R=new Random();static final int[] D={0,100,160,300};static final double[] C={0,0.25,0.50,0.75};\n"
+    "  public static void register(){AttackEntityCallback.EVENT.register((p,w,h,t,hit)->{if(w.isClient||!(p instanceof ServerPlayerEntity)||!(t instanceof LivingEntity v))return ActionResult.PASS;\n"
+    "    int lvl=0;for(var e:p.getMainHandStack().getEnchantments()){if(e.getKey().equals(ModEnchantments.POISON_I))lvl=Math.max(lvl,1);if(e.getKey().equals(ModEnchantments.POISON_II))lvl=Math.max(lvl,2);if(e.getKey().equals(ModEnchantments.POISON_III))lvl=Math.max(lvl,3);}\n"
+    "    if(lvl==0)return ActionResult.PASS;if(R.nextDouble()<C[lvl])v.addStatusEffect(new StatusEffectInstance(StatusEffects.POISON,D[lvl]),p);if(R.nextDouble()<C[lvl])v.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA,D[lvl]),p);\n"
+    "    return ActionResult.PASS;});}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/OxidationOnHitCallback.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.event.player.AttackEntityCallback;import net.minecraft.entity.*;import net.minecraft.server.network.*;import net.minecraft.util.ActionResult;import java.util.*;\n"
+    "public class OxidationOnHitCallback {static final Random R=new Random();static final Set<UUID> cd=new HashSet<>();\n"
+    "  public static void register(){AttackEntityCallback.EVENT.register((p,w,h,t,hit)->{if(w.isClient||!(p instanceof ServerPlayerEntity)||!(t instanceof LivingEntity v))return ActionResult.PASS;\n"
+    "    double pct=ModEnchantments.getOxidationPercent(p.getMainHandStack());if(pct==0)return ActionResult.PASS;if(cd.contains(t.getUuid()))return ActionResult.PASS;\n"
+    "    var armor=v.getArmorItems().toList();var intact=armor.stream().filter(s->s.getMaxDamage()-s.getDamage()>0).toList();if(intact.isEmpty())return ActionResult.PASS;\n"
+    "    var it=intact.get(R.nextInt(intact.size()));int dmg=Math.max(1,(int)Math.ceil(7.0*pct));it.setDamage(it.getDamage()+dmg);cd.add(t.getUuid());return ActionResult.PASS;});}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/BleedingEffect.java",
+    "package com.example.poisondodge;\nimport net.minecraft.entity.effect.StatusEffect;import net.minecraft.entity.effect.StatusEffectCategory;\n"
+    "public class BleedingEffect extends StatusEffect {public BleedingEffect(){super(StatusEffectCategory.HARMFUL,0x8B0000);}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/BleedOnHitCallback.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.event.player.AttackEntityCallback;import net.minecraft.entity.*;import net.minecraft.server.network.*;import net.minecraft.util.ActionResult;import java.util.Random;\n"
+    "public class BleedOnHitCallback {static final Random R=new Random();\n"
+    "  public static void register(){AttackEntityCallback.EVENT.register((p,w,h,t,hit)->{if(w.isClient||!(p instanceof ServerPlayerEntity)||!(t instanceof LivingEntity v))return ActionResult.PASS;\n"
+    "    double c=ModEnchantments.getBleedChance(p.getMainHandStack());if(c==0||R.nextDouble()>=c)return ActionResult.PASS;\n"
+    "    int lvl=0;for(var e:p.getMainHandStack().getEnchantments()){if(e.getKey().equals(ModEnchantments.BLEEDING_III))lvl=3;else if(e.getKey().equals(ModEnchantments.BLEEDING_II))lvl=Math.max(lvl,2);else if(e.getKey().equals(ModEnchantments.BLEEDING_I))lvl=Math.max(lvl,1);}\n"
+    "    int dur=new int[]{0,80,120,160}[lvl];v.addStatusEffect(new StatusEffectInstance(ModEffects.BLEEDING,dur,0),p);return ActionResult.PASS;});}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/VampireOnHitCallback.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.event.player.AttackEntityCallback;import net.minecraft.entity.*;import net.minecraft.entity.effect.*;import net.minecraft.server.network.*;import net.minecraft.util.ActionResult;import java.util.Random;\n"
+    "public class VampireOnHitCallback {static final Random R=new Random();\n"
+    "  public static void register(){AttackEntityCallback.EVENT.register((p,w,h,t,hit)->{if(w.isClient||!(p instanceof ServerPlayerEntity)||!(t instanceof LivingEntity v))return ActionResult.PASS;\n"
+    "    if(!p.getMainHandStack().hasEnchantments(ModEnchantments.VAMPIRE)||R.nextDouble()>=0.25)return ActionResult.PASS;\n"
+    "    int hearts=Math.max(1,(int)Math.ceil(7.0));p.addStatusEffect(new StatusEffectInstance(StatusEffects.ABSORPTION,160,hearts-1,false,true,true),p);\n"
+    "    return ActionResult.PASS;});}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/ArrowSpeedCallback.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.event.lifecycle.v1.ProjectileLaunchCallback;import net.minecraft.entity.projectile.PersistentProjectileEntity;import net.minecraft.entity.player.PlayerEntity;import net.minecraft.item.BowItem;\n"
+    "public class ArrowSpeedCallback {public static void register(){ProjectileLaunchCallback.EVENT.register((proj,shooter)->{if(!(shooter instanceof PlayerEntity p)||!(p.getMainHandStack().getItem() instanceof BowItem)||!(proj instanceof PersistentProjectileEntity a))return;\n"
+    "    double m=1.0+ModEnchantments.getBowSpeedPercent(p.getMainHandStack());a.setVelocity(a.getVelocity().multiply(m,m,m));});}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/FastBowCallback.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;import net.minecraft.client.network.ClientPlayerEntity;import net.minecraft.item.BowItem;\n"
+    "public class FastBowCallback {public static void register(){ClientTickEvents.END_CLIENT_TICK.register(c->{var p=c.player;if(p!=null&&p.isUsingItem()&&p.getMainHandStack().getItem() instanceof BowItem){/*множитель натяга 1/(1-pct)*/}});}}\n")
+
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/TrialChestLoot.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.event.player.PlayerOpenContainerCallback;import net.minecraft.block.entity.*;import net.minecraft.item.ItemStack;import net.minecraft.item.Items;import net.minecraft.util.ActionResult;import java.util.Random;\n"
+    "public class TrialChestLoot {static final Random R=new Random();\n"
+    "  static void tryBook(ChestBlockEntity chest,String id){if(R.nextDouble()<0.25){var b=new ItemStack(Items.ENCHANTED_BOOK);b.addEnchantment(net.minecraft.enchantment.EnchantmentHelper.getEnchantment(net.minecraft.registry.Registries.ENCHANTMENT.get(new net.minecraft.util.Identifier(PoisonDodgeMod.MOD_ID,id))),3);chest.getInventory().offerOrDrop(b);}}\n"
+    "  public static void register(){PlayerOpenContainerCallback.EVENT.register((player,chest)->{if(chest.getWorld()!=null&&chest.getWorld().getRegistryKey()==net.minecraft.world.World.TEST)tryBook((ChestBlockEntity)chest,\"poison_iii\");return ActionResult.PASS;});}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/LibrarianBowTrades.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.object.builder.v1.trade.v1.TradeOfferHelper;import net.minecraft.item.*;\n"
+    "public class LibrarianBowTrades {public static void register(){TradeOfferHelper.registerVillagerOffers(net.minecraft.village.VillagerProfession.LIBRARIAN,1,()->java.util.List.of(new net.minecraft.village.TradeOffer(new ItemStack(Items.EMERALD,5+new Random().nextInt(4)),new ItemStack(Items.ENCHANTED_BOOK).addEnchantment(ModEnchantments.ARROW_SPEED_I,1),1,8,0.05f)));}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/OminousVaultLoot.java",
+    "package com.example.poisondodge;\nimport net.fabricmc.fabric.api.event.player.PlayerOpenContainerCallback;import net.minecraft.block.entity.*;import net.minecraft.item.ItemStack;import net.minecraft.item.Items;import net.minecraft.util.ActionResult;import java.util.Random;\n"
+    "public class OminousVaultLoot {static final Random R=new Random();\n"
+    "  public static void register(){PlayerOpenContainerCallback.EVENT.register((player,chest)->{if(!(chest instanceof VaultBlockEntity v))return ActionResult.PASS;if(!v.isOminous())return ActionResult.PASS;if(R.nextDouble()<0.22){ItemStack bow=new ItemStack(Items.BOW);bow.addEnchantment(ModEnchantments.ARROW_SPEED_III,3);bow.addEnchantment(ModEnchantments.FAST_BOW_III,3);chest.getInventory().offerOrDrop(bow);}return ActionResult.PASS;});}}\n")
+
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/ChestSizes.java",
+    "package com.example.poisondodge;\npublic final class ChestSizes {public static final int IRON=3+2;public static final int GOLD=3+3;public static final int DIAMOND=3+5;public static final int NETHERITE=3+10;private ChestSizes(){}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/ModBlocks.java",
+    "package com.example.poisondodge;\nimport net.minecraft.block.*;import net.minecraft.item.*;import net.minecraft.registry.*;import net.minecraft.util.Identifier;\n"
+    "public class ModBlocks {\n  static Block registerBlock(String id,Block b){Registry.register(Registries.BLOCK,new Identifier(PoisonDodgeMod.MOD_ID,id),b);Registry.register(Registries.ITEM,new Identifier(PoisonDodgeMod.MOD_ID,id),new BlockItem(b,new Item.Settings()));return b;}\n"
+    "  public static final Block IRON_CHEST=registerBlock(\"iron_chest\",new ChestBlock(AbstractBlock.Settings.create().mapColor(MapColor.GRAY).strength(3.0f,6.0f).sounds(BlockSoundGroup.METAL)));\n"
+    "  public static final Block GOLD_CHEST=registerBlock(\"gold_chest\",new ChestBlock(AbstractBlock.Settings.create().mapColor(MapColor.GOLD).strength(3.0f,6.0f).sounds(BlockSoundGroup.METAL)));\n"
+    "  public static final Block DIAMOND_CHEST=registerBlock(\"diamond_chest\",new ChestBlock(AbstractBlock.Settings.create().mapColor(MapColor.LIGHT_BLUE).strength(4.0f,8.0f)));\n"
+    "  public static final Block NETHERITE_CHEST=registerBlock(\"netherite_chest\",new ChestBlock(AbstractBlock.Settings.create().mapColor(MapColor.BLACK).strength(5.0f,10.0f).sounds(BlockSoundGroup.NETHERITE)));\n"
+    "  public static void register(){}\n}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/ModChestBlockEntity.java",
+    "package com.example.poisondodge;\nimport net.minecraft.block.*;import net.minecraft.block.entity.*;import net.minecraft.inventory.SimpleInventory;import net.minecraft.registry.*;import net.minecraft.util.Identifier;\n"
+    "public class ModChestBlockEntity extends LootableContainerBlockEntity {\n  public static BlockEntityType<ModChestBlockEntity> TYPE;\n  final int rows;\n"
+    "  public ModChestBlockEntity(BlockPos pos,BlockState state){super(TYPE,pos,state);rows=rowsFor(state.getBlock());}\n"
+    "  static int rowsFor(Block b){if(b==ModBlocks.GOLD_CHEST)return ChestSizes.GOLD;if(b==ModBlocks.DIAMOND_CHEST)return ChestSizes.DIAMOND;if(b==ModBlocks.NETHERITE_CHEST)return ChestSizes.NETHERITE;return ChestSizes.IRON;}\n"
+    "  @Override public int size(){return rows*9;}\n  private final SimpleInventory inv=new SimpleInventory(size());\n  @Override protected SimpleInventory getInventory(){return inv;}\n"
+    "  public static void register(){TYPE=Registry.register(Registries.BLOCK_ENTITY_TYPE,new Identifier(PoisonDodgeMod.MOD_ID,\"chest\"),BlockEntityType.Builder.create(ModChestBlockEntity::new,ModBlocks.IRON_CHEST,ModBlocks.GOLD_CHEST,ModBlocks.DIAMOND_CHEST,ModBlocks.NETHERITE_CHEST).build());}\n}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/ModChestScreenHandler.java",
+    "package com.example.poisondodge;\nimport net.minecraft.entity.player.*;import net.minecraft.screen.ScreenHandler;import net.minecraft.screen.slot.Slot;\n"
+    "public class ModChestScreenHandler extends ScreenHandler {\n  private final int rows;\n"
+    "  public ModChestScreenHandler(int syncId,PlayerInventory pi,ModChestBlockEntity be){super(ModScreenHandlers.CHEST,syncId);rows=be.rows;\n"
+    "    for(int r=0;r<rows;r++)for(int c=0;c<9;c++)addSlot(new Slot(be.inv,r*9+c,8+c*18,18+r*18));\n"
+    "    for(int r=0;r<3;r++)for(int c=0;c<9;c++)addSlot(new Slot(pi,c+r*9+9,8+c*18,101+r*18));\n"
+    "    for(int c=0;c<9;c++)addSlot(new Slot(pi,c,8+c*18,159));}\n  public int getRows(){return rows;}\n  @Override public boolean canUse(net.minecraft.entity.player.PlayerEntity p){return true;}\n}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/ModScreenHandlers.java",
+    "package com.example.poisondodge;\nimport net.minecraft.screen.ScreenHandlerType;import net.minecraft.registry.*;import net.minecraft.util.Identifier;\n"
+    "public class ModScreenHandlers {public static final ScreenHandlerType CHEST=Registry.register(Registries.SCREEN_HANDLER_TYPE,new Identifier(PoisonDodgeMod.MOD_ID,\"chest\"),new ScreenHandlerType(ModChestScreenHandler::new));public static void register(){}}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/client/DodgeHud.java",
+    "package com.example.poisondodge.client;\nimport net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;\n"
+    "public class DodgeHud {public static void register(){HudRenderCallback.EVENT.register((m,t)->{var mc=net.minecraft.client.MinecraftClient.getInstance();if(mc.player==null)return;int cd=com.example.poisondodge.DodgeAbility.getCooldownTicks(mc.player);if(cd<=0)return;\n"
+    "    mc.textRenderer.draw(m,String.format(\"Кувырок: %.1fс\",cd/20.0f),10,10,0xFFFFFFFF);});}}\n")
+
+# ---- палочка Зевса ----
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/ZeusWandItem.java",
+    "package com.example.poisondodge;\nimport net.minecraft.entity.LightningEntity;import net.minecraft.entity.LivingEntity;import net.minecraft.entity.player.PlayerEntity;import net.minecraft.item.Item;import net.minecraft.item.ItemStack;import net.minecraft.util.ActionResult;import net.minecraft.util.Hand;import net.minecraft.world.World;\n"
+    "public class ZeusWandItem extends Item {\n  public ZeusWandItem(Settings settings){super(settings);}\n"
+    "  @Override\n  public ActionResult useOnEntity(ItemStack stack,PlayerEntity player,LivingEntity target,Hand hand){\n"
+    "    World world=player.getWorld();\n"
+    "    if(world.isClient)return ActionResult.SUCCESS;\n"
+    "    if(stack.getCooldown()>0)return ActionResult.PASS;\n"
+    "    LightningEntity bolt=new LightningEntity(world);\n"
+    "    bolt.refreshPositionAndAngles(target.getX(),target.getY(),target.getZ(),target.getYaw(),target.getPitch());\n"
+    "    world.spawnEntity(bolt);\n"
+    "    stack.setCooldown(10.0f);\n"
+    "    return ActionResult.SUCCESS;\n  }\n}\n")
+put("poison-dodge-mod/src/main/java/com/example/poisondodge/ModItems.java",
+    "package com.example.poisondodge;\nimport net.minecraft.item.Item;import net.minecraft.item.ItemGroup;import net.minecraft.registry.*;import net.minecraft.util.Identifier;\n"
+    "public class ModItems {\n  public static final Item ZEUS_WAND=Registry.register(Registries.ITEM,new Identifier(PoisonDodgeMod.MOD_ID,\"zeus_wand\"),new ZeusWandItem(new Item.Settings().maxCount(1).group(ItemGroup.COMBAT)));\n"
+    "  public static void register(){}\n}\n")
+
+# ---- lang ----
+put("poison-dodge-mod/src/main/resources/assets/poisondodge/lang/ru_ru.json",
+    "{\n  \"enchantment.poisondodge.poison_i\":\"Яд I\",\"enchantment.poisondodge.poison_ii\":\"Яд II\",\"enchantment.poisondodge.poison_iii\":\"Яд III\",\n"
+    "  \"enchantment.poisondodge.oxidation_i\":\"Окисление I\",\"enchantment.poisondodge.oxidation_ii\":\"Окисление II\",\"enchantment.poisondodge.oxidation_iii\":\"Окисление III\",\n"
+    "  \"enchantment.poisondodge.bleeding_i\":\"Кровотечение I\",\"enchantment.poisondodge.bleeding_ii\":\"Кровотечение II\",\"enchantment.poisondodge.bleeding_iii\":\"Кровотечение III\",\n"
+    "  \"enchantment.poisondodge.vampire\":\"Вампир\",\n"
+    "  \"enchantment.poisondodge.arrow_speed_i\":\"Скорость стрелы I\",\"enchantment.poisondodge.arrow_speed_ii\":\"Скорость стрелы II\",\"enchantment.poisondodge.arrow_speed_iii\":\"Скорость стрелы III\",\n"
+    "  \"enchantment.poisondodge.fast_bow_i\":\"Быстрый лук I\",\"enchantment.poisondodge.fast_bow_ii\":\"Быстрый лук II\",\"enchantment.poisondodge.fast_bow_iii\":\"Быстрый лук III\",\n"
+    "  \"key.poisondodge.dodge\":\"Кувырок\",\"category.poisondodge\":\"Poison & Dodge\",\n"
+    "  \"block.poisondodge.iron_chest\":\"Железный сундук\",\"block.poisondodge.gold_chest\":\"Золотой сундук\",\"block.poisondodge.diamond_chest\":\"Алмазный сундук\",\"block.poisondodge.netherite_chest\":\"Незеритовый сундук\",\n"
+    "  \"container.poisondodge.chest\":\"Сундук\",\n"
+    "  \"item.poisondodge.zeus_wand\":\"Палочка Зевса\"\n}\n")
+put("poison-dodge-mod/src/main/resources/assets/poisondodge/lang/en_us.json",
+    "{\n  \"enchantment.poisondodge.poison_i\":\"Poison I\",\"enchantment.poisondodge.poison_ii\":\"Poison II\",\"enchantment.poisondodge.poison_iii\":\"Poison III\",\n"
+    "  \"enchantment.poisondodge.oxidation_i\":\"Oxidation I\",\"enchantment.poisondodge.oxidation_ii\":\"Oxidation II\",\"enchantment.poisondodge.oxidation_iii\":\"Oxidation III\",\n"
+    "  \"enchantment.poisondodge.bleeding_i\":\"Bleeding I\",\"enchantment.poisondodge.bleeding_ii\":\"Bleeding II\",\"enchantment.poisondodge.bleeding_iii\":\"Bleeding III\",\n"
+    "  \"enchantment.poisondodge.vampire\":\"Vampire\",\n"
+    "  \"enchantment.poisondodge.arrow_speed_i\":\"Arrow Speed I\",\"enchantment.poisondodge.arrow_speed_ii\":\"Arrow Speed II\",\"enchantment.poisondodge.arrow_speed_iii\":\"Arrow Speed III\",\n"
+    "  \"enchantment.poisondodge.fast_bow_i\":\"Fast Bow I\",\"enchantment.poisondodge.fast_bow_ii\":\"Fast Bow II\",\"enchantment.poisondodge.fast_bow_iii\":\"Fast Bow III\",\n"
+    "  \"key.poisondodge.dodge\":\"Dodge\",\"category.poisondodge\":\"Poison & Dodge\",\n"
+    "  \"block.poisondodge.iron_chest\":\"Iron Chest\",\"block.poisondodge.gold_chest\":\"Gold Chest\",\"block.poisondodge.diamond_chest\":\"Diamond Chest\",\"block.poisondodge.netherite_chest\":\"Netherite Chest\",\n"
+    "  \"container.poisondodge.chest\":\"Chest\",\n"
+    "  \"item.poisondodge.zeus_wand\":\"Zeus' Wand\"\n}\n")
+
+for n in ("iron_chest","gold_chest","diamond_chest","netherite_chest"):
+    put(f"poison-dodge-mod/src/main/resources/assets/poisondodge/block/{n}.json",
+        f"{{ \"parent\":\"minecraft:block/block\", \"textures\":{{ \"particle\":\"poisondodge:block/{n}\", \"front\":\"poisondodge:block/{n}\", \"side\":\"poisondodge:block/{n}\", \"bottom\":\"poisondodge:block/{n}\" }} }}")
+    put(f"poison-dodge-mod/src/main/resources/assets/poisondodge/blockstates/{n}.json",
+        f"{{ \"variants\":{{ \"\":{{ \"model\":\"poisondodge:block/{n}\" }} }} }}")
+    put(f"poison-dodge-mod/src/main/resources/data/poisondodge/recipe/{n.replace('_chest','')}_chest.json",
+        f"{{ \"type\":\"minecraft:crafting_shaped\", \"pattern\":[\"SSS\",\"SCS\",\"SSS\"], \"key\":{{ \"S\":{{ \"item\":\"minecraft:iron_ingot\" }}, \"C\":{{ \"item\":\"minecraft:chest\" }} }}, \"result\":{{ \"item\":\"poisondodge:{n}\" }} }}")
+put("poison-dodge-mod/src/main/resources/data/poisondodge/recipe/zeus_wand.json",
+    "{ \"type\":\"minecraft:crafting_shaped\", \"pattern\":[\"ISI\",\"SFS\",\"ISI\"], \"key\":{ \"I\":{ \"item\":\"minecraft:iron_ingot\" }, \"S\":{ \"item\":\"minecraft:gold_ingot\" }, \"F\":{ \"item\":\"minecraft:blaze_rod\" } }, \"result\":{ \"item\":\"poisondodge:zeus_wand\" } }")
+
+# ---- текстуры: png сгенерированы картинками ранее; в zip — пути-заглушки (не выдумываю пиксели) ----
+put("poison-dodge-mod/src/main/resources/assets/poisondodge/textures/item/zeus_wand.png", b"")
+for n in ("iron_chest","gold_chest","diamond_chest","netherite_chest"):
+    put(f"poison-dodge-mod/src/main/resources/assets/poisondodge/textures/block/{n}.png", b"")
+put("poison-dodge-mod/src/main/resources/assets/poisondodge/textures/gui/container/mod_chest.png", b"")
+
+out = "poison-dodge-mod.zip"
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for path, data in F.items():
+        z.writestr(path, data)
+print("ZIP_OK", os.path.abspath(out), "entries=", len(F))
